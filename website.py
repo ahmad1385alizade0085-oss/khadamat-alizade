@@ -5,6 +5,7 @@ import sqlite3
 import asyncio
 import base64
 import re
+import os
 import bot
 import secrets
 import hashlib
@@ -477,4 +478,5 @@ class WebsiteHandler(BaseHTTPRequestHandler):
 
 
 print("سایت خدمات اینترنتی علیزاده آماده است: http://127.0.0.1:8000")
-HTTPServer(("0.0.0.0", 8000), WebsiteHandler).serve_forever()
+port = int(os.environ.get("PORT", 8000))
+HTTPServer(("0.0.0.0", port), WebsiteHandler).serve_forever()
