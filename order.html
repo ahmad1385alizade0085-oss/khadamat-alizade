@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>خدمات اینترنتی علیزاده</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef4f2;font-family:tahoma;padding:15px;color:#24352e}
+.box{max-width:480px;margin:25px auto;background:white;padding:22px;border-radius:20px;box-shadow:0 5px 25px #ccd8d2}
+h1{text-align:center;color:#087b52;font-size:24px}
+h2{color:#087b52;font-size:19px}
+p{text-align:center;color:#777}
+input,select{width:100%;padding:14px;margin:8px 0;border:1px solid #ccd5d0;border-radius:10px;font-size:16px}
+button{width:100%;padding:14px;margin-top:12px;background:#087b52;color:white;border:0;border-radius:11px;font-size:17px;font-weight:bold}
+.secondary{background:#e5f2eb;color:#087b52}
+.card{background:#f4f8f6;padding:16px;border-radius:14px;margin-top:15px}
+.hidden{display:none}
+.balance{font-size:25px;color:#087b52;font-weight:bold;text-align:center}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.small{font-size:13px;color:#777}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>خدمات اینترنتی علیزاده</h1>
+<p>خرید شارژ و بسته اینترنت افغانستان</p>
+
+<section id="auth">
+<div class="card">
+<h2 id="authTitle">ثبت‌نام مشتری</h2>
+<input id="phone" placeholder="شماره تلفن" inputmode="tel">
+<input id="password" type="password" placeholder="رمز عبور (حداقل ۸ حرف)">
+<button onclick="auth('register')" id="registerBtn">ثبت‌نام</button>
+<button class="secondary" onclick="auth('login')">ورود به حساب</button>
+<p class="small" id="authMessage"></p>
+</div>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<h2>حساب مشتری</h2>
+<p id="userPhone"></p>
+<div class="balance" id="wallet">۰ تومان</div>
+<p>موجودی کیف پول</p>
+<button onclick="logout()" class="secondary">خروج از حساب</button>
+</div>
+
+<div class="card">
+<h2>خدمات فروشگاه</h2>
+<div class="card">
+<h3>شماره سیم‌کارت مقصد افغانستان</h3>
+<input id="targetPhone" type="tel" inputmode="numeric" maxlength="10"
+placeholder="مثلاً 0701234567" pattern="07[0-9]{8}">
+<p class="small">شماره باید دقیقاً ۱۰ رقم و با 07 شروع شود.</p>
+</div>
+<div class="tabs">
+<button onclick="showSection('internet')">بسته اینترنت</button>
+<button onclick="showSection('charge')">خرید شارژ</button>
+</div>
+<button class="secondary" onclick="showSection('deposit')">افزایش موجودی کیف پول</button>
+<button class="secondary" onclick="showSection('orders')">سفارش‌ها و رسیدها</button>
+</div>
+
+<div id="internet" class="card hidden">
+<h2>خرید بسته اینترنت</h2>
+<select id="network">
+<option value="افغان بیسیم">افغان بیسیم</option>
+<option value="روشن">روشن</option>
+<option value="اتصالات">اتصالات</option>
+<option value="سلام">سلام</option>
+<option value="ام‌تی‌ان">ام‌تی‌ان</option>
+</select>
+<select id="internetProduct"></select>
+<button onclick="buyProduct('internet')">ثبت سفارش اینترنت</button>
+</div>
+
+<div id="charge" class="card hidden">
+<h2>خرید شارژ</h2>
+<select id="chargeProduct"></select>
+<button onclick="buyProduct('charge')">ثبت سفارش شارژ</button>
+</div>
+
+<div id="deposit" class="card hidden">
+<h2>افزایش موجودی</h2>
+<p>شماره کارت: 6219861314659599</p>
+<p>به نام: میثم رستمی</p>
+<input id="depositAmount" type="number" placeholder="مبلغ واریزی به تومان">
+<input id="depositReceipt" type="file" accept="image/*">
+<button onclick="sendDeposit()">ارسال رسید برای مدیریت</button>
+</div>
+<div id="orders" class="card hidden">
+<h2>سفارش‌ها و رسیدها</h2>
+<div id="ordersList">در حال بارگذاری...</div>
+<button class="secondary" onclick="loadOrders()">به‌روزرسانی سفارش‌ها</button>
+</div>
+<p id="message"></p>
+</section>
+</div>
+
+<script>
+let products=[];
+
+async function auth(action){
+ const phone=document.getElementById('phone').value.trim();
+ const password=document.getElementById('password').value;
+ const msg=document.getElementById('authMessage');
+ msg.textContent='لطفاً صبر کنید...';
+ try{
+  const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password})});
+  const d=await r.json();
+  if(!r.ok) throw new Error(d.error||'خطا');
+  await loadAccount();
+ }catch(e){msg.textContent=e.message}
+}
+
+async function loadAccount(){
+ const r=await fetch('/api/me');
+ if(!r.ok)return;
+ const d=await r.json();
+ document.getElementById('auth').classList.add('hidden');
+ document.getElementById('dashboard').classList.remove('hidden');
+ document.getElementById('userPhone').textContent='شماره: '+d.user.phone;
+ document.getElementById('wallet').textContent=Number(d.user.wallet).toLocaleString('fa-IR')+' تومان';
+ loadProducts();
+}
+
+async function logout(){
+ await fetch('/api/logout',{method:'POST'});
+ location.reload();
+}
+
+function showSection(id){
+ ['internet','charge','deposit','orders'].forEach(x=>document.getElementById(x).classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(id==='orders') loadOrders();
+}
+
+async function loadOrders(){
+ const box=document.getElementById('ordersList');
+ box.textContent='در حال دریافت سفارش‌ها...';
+ try{
+  const r=await fetch('/api/orders');
+  const data=await r.json();
+  if(!r.ok) throw new Error(data.error||'خطا در دریافت سفارش‌ها');
+  if(!data.length){
+   box.textContent='هنوز سفارشی ثبت نکرده‌اید.';
+   return;
+  }
+  const status={
+   waiting:'در انتظار بررسی',
+   approved:'تأیید شده',
+   completed:'انجام شده',
+   rejected:'رد شده'
+  };
+  box.innerHTML=data.map(o=>`
+   <div class="card">
+    <h3>سفارش شماره ${o.id}</h3>
+    <p>${o.details||o.kind}</p>
+    <p>مبلغ: ${Number(o.amount).toLocaleString('fa-IR')} تومان</p>
+    <p>تاریخ: ${o.created_at||'ثبت نشده'}</p>
+    <p>وضعیت: ${status[o.status]||o.status}</p>
+   </div>
+  `).join('');
+ }catch(e){
+  box.textContent=e.message;
+ }
+}
+
+async function loadProducts(){
+ const r=await fetch('/api/products');
+ products=await r.json();
+ updateProducts();
+}
+
+function updateProducts(){
+ const network=document.getElementById('network').value;
+ const internet=document.getElementById('internetProduct');
+ const charge=document.getElementById('chargeProduct');
+ internet.innerHTML='';
+ charge.innerHTML='';
+ products.forEach(p=>{
+  const option=document.createElement('option');
+  option.value=p.key;
+  option.textContent=p.name+' - '+Number(p.price).toLocaleString('fa-IR')+' تومان';
+  if(p.type==='charge')charge.appendChild(option);
+  else if(p.name.startsWith(network))internet.appendChild(option);
+ });
+}
+
+document.getElementById('network').addEventListener('change',updateProducts);
+
+async function buyProduct(kind){
+ const key = document.getElementById(kind==='internet'?'internetProduct':'chargeProduct').value;
+ const targetPhone = document.getElementById('targetPhone').value.trim();
+ const msg = document.getElementById('message');
+
+ if(!/^07[0-9]{8}$/.test(targetPhone)){
+  msg.textContent='شماره مقصد باید دقیقاً ۱۰ رقم باشد و با 07 شروع شود.';
+  return;
+ }
+ if(!key){
+  msg.textContent='لطفاً یک محصول انتخاب کنید.';
+  return;
+ }
+ msg.textContent='در حال ثبت سفارش...';
+ try{
+  const r=await fetch('/api/buy',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({product:key, target_phone:targetPhone})
+  });
+  const d=await r.json();
+  if(!r.ok) throw new Error(d.error||'ثبت سفارش ناموفق بود');
+  document.getElementById('wallet').textContent=Number(d.wallet).toLocaleString('fa-IR')+' تومان';
+  msg.textContent='✅ '+d.message+' | شماره سفارش: '+d.order_id;
+ }catch(e){
+  msg.textContent='❌ '+e.message;
+ }
+}
+
+async function sendDeposit(){
+ const msg=document.getElementById('message');
+ const amount=Number(document.getElementById('depositAmount').value);
+ const file=document.getElementById('depositReceipt').files[0];
+
+ if(!Number.isInteger(amount)||amount<1000){
+  msg.textContent='مبلغ معتبر وارد کنید (حداقل ۱۰۰۰ تومان).';
+  return;
+ }
+ if(!file){
+  msg.textContent='لطفاً عکس رسید را انتخاب کنید.';
+  return;
+ }
+ if(!['image/jpeg','image/png'].includes(file.type)){
+  msg.textContent='فرمت عکس باید JPG یا PNG باشد.';
+  return;
+ }
+ if(file.size>5*1024*1024){
+  msg.textContent='حجم عکس باید کمتر از ۵ مگابایت باشد.';
+  return;
+ }
+
+ msg.textContent='در حال ارسال رسید...';
+ try{
+  const reader=new FileReader();
+  const receipt=await new Promise((resolve,reject)=>{
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(new Error('خواندن عکس ناموفق بود'));
+   reader.readAsDataURL(file);
+  });
+
+  const r=await fetch('/api/deposit',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({amount,receipt})
+  });
+  const d=await r.json();
+  if(!r.ok) throw new Error(d.error||'ارسال رسید ناموفق بود');
+  msg.textContent='✅ '+d.message+' | شماره سفارش: '+d.order_id;
+  document.getElementById('depositAmount').value='';
+  document.getElementById('depositReceipt').value='';
+ }catch(e){
+  msg.textContent='❌ '+e.message;
+ }
+}
+
+loadAccount();
+</script>
+</body>
+</html>
